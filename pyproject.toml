@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-arr"
+version = "0.1.0"
+description = "AI for arrestin (ai-arr): transformer-based autoencoder for analyzing TREMD simulation data of arrestin."
+readme = "README.md"
+authors = [
+    {name = "Margaret Robinson"},
+    {name = "Hung Do"},
+    {name = "Chutian Weng"},
+    {name = "Lei Shi"},
+]
+requires-python = ">=3.12"
+# The complete project environment also requires vmd-python and
+# pymol-open-source from Conda Forge; see the current platform snapshots
+# aiarrenv.yml and aiarrenv-linux-64.yml, and README.md.
+# They are intentionally omitted here because they are Conda-only packages.
+# The general figure implementation is vendored in ai_arr._vendor.
+dependencies = [
+    "torch>=2.0.0",
+    "numpy>=1.20.0",
+    "pandas>=1.5.0",
+    "matplotlib>=3.5.0",
+    "Pillow>=9",
+    "tinycss2>=1.2",
+    "scikit-learn>=1.0.0",
+    "scipy>=1.7.0",
+    "tqdm>=4.60.0",
+    "optuna>=3.0.0",
+    "pyyaml>=6.0",
+    "hdbscan>=0.8.0",
+    "umap-learn>=0.5.0",
+    "networkx>=2.6",
+    "coverage>=7",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ai_arr*"]
+
+[tool.setuptools.package-data]
+"ai_arr._vendor.manuscript_figures" = ["vendor-manifest.json"]
+
+[tool.coverage.run]
+branch = true
+source = ["ai_arr"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

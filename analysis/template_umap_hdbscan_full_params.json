@@ -1,0 +1,34 @@
+{
+  "umap_dims": [
+    3,
+    4,
+    5
+  ],
+  "umap_n_neighbors": [
+    10,
+    15,
+    20
+  ],
+  "umap_min_dist": [
+    0.0
+  ],
+  "umap_metrics": [
+    "correlation",
+    "cosine",
+    "euclidean"
+  ],
+  "hdbscan_min_cluster_size": [
+    30,
+    35,
+    40
+  ],
+  "hdbscan_min_samples": [
+    25,
+    30,
+    35
+  ],
+  "hdbscan_metrics": [
+    "euclidean",
+    "manhattan"
+  ]
+}
