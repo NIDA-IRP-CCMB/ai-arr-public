@@ -5,20 +5,29 @@ import unittest
 import numpy as np
 
 from ai_arr.clustering.artifacts import unsorted_trajectories
-from tests.sorted_replicas import EXPECTED_FRAMES, SORTED_REPLICAS, sorted_history
+from ai_arr.config import DynamicConfig
+from tests.sorted_replicas import (
+    EXPECTED_FRAMES, SORTED_REPLICAS, dcd_frames, should_read_dcd_header, sorted_history,
+)
 
 
 class TestSortedReplicaHistories(unittest.TestCase):
     def test_sorted_histories(self):
+        layout = DynamicConfig()
         for target, n_frames in EXPECTED_FRAMES.items():
             with self.subTest(target=target):
+                layout.real_target = target
                 reference_steps = None
                 walker_columns = []
                 temperatures = []
                 for replica in SORTED_REPLICAS:
                     path = sorted_history(target, replica)
-                    data = np.loadtxt(path)
+                    # Every nonempty row must represent a frame, including at restarts.
+                    data = np.loadtxt(path, comments=None)
                     self.assertEqual(data.shape, (n_frames, 5), str(path))
+                    if should_read_dcd_header(replica):
+                        dcd = layout.dcd_path(replica)
+                        self.assertEqual(dcd_frames(dcd), len(data), f"{dcd} vs {path}")
                     self.assertTrue(np.isfinite(data).all(), str(path))
                     steps, walkers, temperature = data[:, :3].T
                     if reference_steps is None:

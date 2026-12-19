@@ -119,7 +119,7 @@ src/
 
 ## Topologies
 
-The two PDBs define atom order for the basal and phosphopeptide-bound ensembles. The authors supply the sorted trajectories and matching exchange histories for replicas 35–47 of either ensemble upon request. See the [data processing guide](data-processing.md#set-up-the-trajectories) for their locations on the reader's machine.
+The two PDBs define atom order for the basal and phosphopeptide-bound ensembles. See the [data processing guide](data-processing.md#set-up-the-trajectories) for the sorted trajectories and optional exchange histories.
 
 ```text
 data/
@@ -139,7 +139,7 @@ analysis/
 
 ## Tests and sample trajectory
 
-`fixtures/` holds the three-frame DCD used by the installation check. The integration tests check the requested exchange histories and compare them with the matching trajectories.
+`fixtures/` holds the three-frame DCD used by the installation check. The [input checks](data-processing.md#check-the-input-files) cover the full trajectories alone or together with their exchange histories.
 
 ```text
 tests/

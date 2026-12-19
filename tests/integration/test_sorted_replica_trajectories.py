@@ -1,7 +1,6 @@
-"""Compare supplied sorted trajectories with their exchange histories and topologies."""
+"""Check sorted trajectories and their topologies without exchange histories."""
 
 from pathlib import Path
-import sys
 import unittest
 
 import numpy as np
@@ -9,24 +8,21 @@ from vmd import molecule, vmdnumpy
 
 from ai_arr.config import DynamicConfig
 from tests.sorted_replicas import (
-    EXPECTED_FRAMES, PROJECT_ROOT, SORTED_REPLICAS, dcd_frames, sorted_history,
+    EXPECTED_FRAMES, PROJECT_ROOT, SORTED_REPLICAS, dcd_frames, should_read_dcd_header,
 )
 
 
 class TestSortedReplicaTrajectories(unittest.TestCase):
-    def test_files_and_history_lengths(self):
+    def test_files_and_frame_counts(self):
         layout = DynamicConfig()
-        for target in EXPECTED_FRAMES:
+        for target, frames in EXPECTED_FRAMES.items():
             layout.real_target = target
             for replica in SORTED_REPLICAS:
                 with self.subTest(target=target, replica=replica):
                     path = Path(layout.dcd_path(replica))
                     self.assertTrue(path.is_file(), str(path))
                     self.assertGreater(path.stat().st_size, 0, str(path))
-                    # Opening a cloud-backed DCD on macOS can download the full file.
-                    if sys.platform != "darwin" or replica == 43:
-                        with sorted_history(target, replica).open() as handle:
-                            frames = sum(1 for line in handle if line.strip())
+                    if should_read_dcd_header(replica):
                         self.assertEqual(dcd_frames(path), frames, str(path))
 
     def test_last_frame_loads_with_topology(self):

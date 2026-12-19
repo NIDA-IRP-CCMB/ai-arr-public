@@ -43,6 +43,7 @@ from ai_arr.clustering.stability import (
     STABILITY_DIRECTORY_NAME,
     complete_stability_selection,
     prepare_stability_selection,
+    require_consistent_walker_mapping,
     reset_stability_selection,
     run_pending_stability_shards,
     run_stability_selection,
@@ -67,6 +68,15 @@ SHARDED_STAGES = ("scan", "stability-shard")
 
 
 def add_clustering_array_arguments(parser):
+    parser.add_argument(
+        "--no-exchange-history",
+        dest="map_walkers",
+        action="store_false",
+        help=(
+            "export assignments by sorted replica and frame without reading "
+            "exchange histories. Leave the unsorted_traj (walker ID) column blank"
+        ),
+    )
     parser.add_argument(
         "--clustering-array-stage",
         choices=(
@@ -223,6 +233,7 @@ def _run_final_clustering(
         metadata,
         model_path_prefix,
         args.target,
+        map_walkers=args.map_walkers,
     )
     timing.add(timing_record(
         "save_cluster_assignments",
@@ -264,6 +275,13 @@ def main():
     if args.re_scan and args.clustering_array_stage in STABILITY_STAGES:
         raise ValueError("--re_scan cannot be combined with a stability stage")
     model_path_prefix = set_path(args)
+    # Check before replacing scan state or reusing a completed selection. Array
+    # workers that only score candidates do not need to open either table.
+    if args.clustering_array_stage in (
+        None, "boundary-plan", "prepare", "finalize", "stability", "stability-plan",
+        "stability-prepare", "stability-finalize",
+    ):
+        require_consistent_walker_mapping(model_path_prefix, map_walkers=args.map_walkers)
     embedding_filename = f"{model_path_prefix}_frame_embeddings.csv.gz"
     policy_name = getattr(args, "clustering_policy", DEFAULT_SELECTION_POLICY.name)
     activate_selection_policy(policy_name)
@@ -457,6 +475,7 @@ def main():
             metadata,
             args.target,
             clustering_workers=args.clustering_workers,
+            map_walkers=args.map_walkers,
             timing=timing,
         )
         timing.finalize()
@@ -486,6 +505,7 @@ def main():
             metadata,
             args.target,
             clustering_workers=args.clustering_workers,
+            map_walkers=args.map_walkers,
             timing=timing,
         )
         timing.finalize()

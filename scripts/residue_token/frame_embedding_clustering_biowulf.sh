@@ -36,6 +36,8 @@ Optional environment variables:
                                    to 5, earlier grid template). A new search records
                                    it; every later submission for the run must match
   CLUSTER_RESCAN=1                 Replace scan state from the current template (default: 0)
+  CLUSTER_NO_EXCHANGE_HISTORY=1    Leave walker IDs blank in both assignment tables
+                                   without reading exchange histories (default: 0)
   CLUSTER_EXTEND_GRID=1            Search the current template while keeping every
                                    existing full-parameter result; only missing or
                                    incomplete combinations are scanned, and robust
@@ -90,6 +92,12 @@ positive_integer() {
 clustering_policy=${CLUSTER_POLICY:-floors}
 [[ $clustering_policy == floors || $clustering_policy == cluster-cap ]] || \
     die "CLUSTER_POLICY must be floors or cluster-cap."
+history_args=()
+case ${CLUSTER_NO_EXCHANGE_HISTORY:-0} in
+    0) ;;
+    1) history_args+=(--no-exchange-history) ;;
+    *) die "CLUSTER_NO_EXCHANGE_HISTORY must be 0 or 1." ;;
+esac
 
 require_compute_node() {
     local short_hostname
@@ -492,6 +500,7 @@ if [[ ${1:-} == "__worker__" ]]; then
         --target "$target"
         --model_prefix "$model_prefix"
         --clustering-policy "$clustering_policy"
+        ${history_args[@]+"${history_args[@]}"}
         --clustering-workers "$clustering_workers"
         --clustering-timing-details
         --clustering-round "$round_index"
@@ -757,6 +766,7 @@ if [[ $stability == 1 ]]; then
         --model_prefix "$model_prefix" \
         --target "$target" \
         --clustering-policy "$clustering_policy" \
+        ${history_args[@]+"${history_args[@]}"} \
         --clustering-array-stage stability-prepare)
     submit_stability_jobs "$stability_plan" \
         "$script_path" "$project_root" "$run_dir" "$model_prefix" "$target" \
@@ -776,6 +786,7 @@ if [[ $scan_mode == 0 ]]; then
         --model_prefix "$model_prefix" \
         --target "$target" \
         --clustering-policy "$clustering_policy" \
+        ${history_args[@]+"${history_args[@]}"} \
         --clustering-array-stage boundary-plan)
 fi
 if [[ $boundary_state == "complete" ]]; then

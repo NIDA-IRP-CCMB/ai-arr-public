@@ -242,6 +242,7 @@ class TestClusteringBoundaryExpansion(unittest.TestCase):
             clustering_timing_details=False,
             re_scan=False,
             target="test_target",
+            map_walkers=True,
         )
         timing = MagicMock()
 
@@ -301,6 +302,7 @@ class TestClusteringBoundaryExpansion(unittest.TestCase):
             clustering_timing_details=False,
             re_scan=False,
             target="test_target",
+            map_walkers=True,
         )
         timing = MagicMock()
 
@@ -361,6 +363,7 @@ class TestClusteringBoundaryExpansion(unittest.TestCase):
             clustering_timing_details=False,
             re_scan=False,
             target="test_target",
+            map_walkers=True,
         )
         timing = MagicMock()
 
@@ -417,6 +420,7 @@ class TestClusteringBoundaryExpansion(unittest.TestCase):
             recover_missing_clustering_candidate=True,
             re_scan=False,
             target="test_target",
+            map_walkers=True,
         )
         timing = MagicMock()
         recovered_candidate = object()

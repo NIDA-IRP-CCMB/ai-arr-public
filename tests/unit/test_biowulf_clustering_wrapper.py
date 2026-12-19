@@ -22,6 +22,7 @@ class TestBiowulfClusteringWrapper(unittest.TestCase):
             "CLUSTER_ARRAY_MEM",
             "CLUSTER_ARRAY_WORKERS",
             "CLUSTER_EXTEND_GRID",
+            "CLUSTER_NO_EXCHANGE_HISTORY",
             "CLUSTER_OVERWRITE_FRAME_EMBEDDINGS",
             "CLUSTER_POLICY",
             "CLUSTER_RECOVER_MISSING_CANDIDATE",
@@ -171,7 +172,7 @@ class TestBiowulfClusteringWrapper(unittest.TestCase):
             text=True,
         )
 
-    def _target_forwarding_execution(self, stage=None, *, stability=False):
+    def _target_forwarding_execution(self, stage=None, *, stability=False, **overrides):
         """Require an explicit basal target in every real wrapper invocation."""
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir) / "student checkout"
@@ -196,10 +197,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--target", required=True)
 parser.add_argument("--model_prefix", required=True)
 parser.add_argument("--clustering-array-stage", default="embedding")
+parser.add_argument("--no-exchange-history", action="store_true")
 args, remaining = parser.parse_known_args()
 assert args.target == "basal_arr3_hmr", args.target
 with open(os.environ["CALLS_FILE"], "a") as out:
-    out.write(json.dumps({"target": args.target, "stage": args.clustering_array_stage}) + "\\n")
+    out.write(json.dumps({"target": args.target, "stage": args.clustering_array_stage,
+                          "no_history": args.no_exchange_history}) + "\\n")
 if args.clustering_array_stage == "plan":
     print("1\\t" + os.environ["RUN_DIRECTORY"] + "\\t1")
 elif args.clustering_array_stage == "boundary-plan":
@@ -253,6 +256,7 @@ elif args.clustering_array_stage == "expand":
                     SLURM_JOB_ID="123", SLURM_CPUS_PER_TASK="1",
                     SLURM_ARRAY_JOB_ID="123", SLURM_ARRAY_TASK_ID="0",
                     CLUSTER_STABILITY="1" if stability else "0",
+                    **overrides,
                 ),
                 check=False, capture_output=True, text=True, timeout=15,
             )
@@ -275,6 +279,25 @@ elif args.clustering_array_stage == "expand":
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual({record["stage"] for record in records}, expected)
                 self.assertEqual({record["target"] for record in records}, {"basal_arr3_hmr"})
+                self.assertFalse(any(record["no_history"] for record in records))
+
+    def test_no_history_option_reaches_both_assignment_exports_and_resume_checks(self):
+        for stage, stability, expected in (
+            (None, False, "boundary-plan"), (None, True, "stability-prepare"),
+            ("prepare", False, "prepare"), ("finalize", False, "finalize"),
+            ("stability-finalize", False, "stability-finalize"),
+        ):
+            with self.subTest(stage=expected):
+                result, records = self._target_forwarding_execution(
+                    stage, stability=stability, CLUSTER_NO_EXCHANGE_HISTORY="1",
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual([r["stage"] for r in records if r["no_history"]], [expected])
+
+        result = self._submission(CLUSTER_NO_EXCHANGE_HISTORY="yes")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("CLUSTER_NO_EXCHANGE_HISTORY must be 0 or 1", result.stderr)
+        self.assertNotIn("unexpected-sbatch", result.stderr)
 
     def test_resource_plan_scales_workers_cpus_and_memory(self):
         self.assertEqual(self._resource_plan(2).stdout.strip(), "2\t2\t8G")

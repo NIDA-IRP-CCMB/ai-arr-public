@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import struct
+import sys
 
 from ai_arr.config import sorted_history_directory
 
@@ -13,6 +14,11 @@ EXPECTED_FRAMES = {"basal_arr2_hmr": 4021, "v2rpp_arr2dp_hmr": 7586}
 
 def sorted_history(target, replica):
     return sorted_history_directory(target) / f"{target}_rep{replica}.sort.history"
+
+
+def should_read_dcd_header(replica):
+    # Opening a cloud-backed DCD on macOS can download the full file.
+    return sys.platform != "darwin" or replica == 43
 
 
 def dcd_frames(path):

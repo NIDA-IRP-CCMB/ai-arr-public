@@ -4,8 +4,8 @@ Training and validation use temperature-sorted replicas 35–46 of each
 β-arrestin 1 ensemble. The attention and frame-clustering analyses use
 replicas 37–46. Replica 47 was used for the basal tail RMSF analysis
 (Fig. S2) and the active-state tail–body contact analysis (Fig. S4).
-Each sorted trajectory follows one temperature index, and
-its exchange history identifies the walker that supplied each frame.
+Each sorted trajectory follows one temperature index. The replica number
+and original frame index together identify each frame.
 
 | Target | Condition | Saved frames per replica | Initial frames excluded for training | Tail tokens × distance features per retained frame |
 | --- | --- | ---: | ---: | ---: |
@@ -22,8 +22,12 @@ matching topology included in the checkout.
 python -m unittest tests.unit.test_trajectory_fixture
 ```
 
-The authors supply the full-length, sorted and wrapped DCDs together with
-their exchange histories for replicas 35–47 of each state upon request.
+The authors supply the full-length, sorted and wrapped DCDs for replicas
+35–47 of each state upon request. With the topologies in the checkout,
+these files are sufficient for training, attention analysis and frame
+clustering. Request the matching exchange histories if you also want to
+identify the walker that supplied each frame.
+
 Choose a working folder with room for the feature cache. Before starting
 Python, set `AI_ARR_WORKING_FOLDER` to its absolute path in the shell or job
 that runs the analysis. The working folder is
@@ -47,34 +51,49 @@ mkdir -p "$AI_ARR_WORKING_FOLDER"
 ln -s "/absolute/path/to/received-ensembles" "$AI_ARR_WORKING_FOLDER/raw-data"
 ```
 
-For each state, place the DCDs in `sorted_wrapped/` and the histories in the
-adjacent `sorted_history/` directory. For example, check the two files for
-basal replica 35.
+For each state, place the DCDs in `sorted_wrapped/`. For example, check the
+path for basal replica 35.
 
 ```bash
 ls "$AI_ARR_WORKING_FOLDER/raw-data/basal_arr2_hmr/sorted_wrapped/basal_arr2_hmr_rep35_wrapped.dcd"
-ls "$AI_ARR_WORKING_FOLDER/raw-data/basal_arr2_hmr/sorted_history/basal_arr2_hmr_rep35.sort.history"
 ```
 
 For the phosphopeptide-bound state, substitute `v2rpp_arr2dp_hmr` for
 `basal_arr2_hmr` in the folder and filenames. For other replicas, replace
-`35` in both filenames with the replica number (35–47 inclusive).
+`35` in the filename with the replica number (35–47 inclusive).
 The checkout supplies the matching topologies in `data/basal_arr2_proteinonly.pdb`
 and `data/v2rpp_arr2dp_proteinonly.pdb`.
 
-Training, attention analysis and frame embedding generation use the
-coordinates from the DCDs. The assignment export reads the walker ID from
-the second column of the corresponding history row. Keep the rows in
-trajectory order. The timestep can repeat at restarts, so the replica
-number and row index identify a frame.
+### Optional walker IDs
+
+If you have only the DCDs, use `--no-exchange-history` when
+[exporting cluster assignments](frame-clustering.md#fit-umap-and-hdbscan).
+Training, attention analysis and embedding generation need no extra options.
+
+To include walker IDs, place the matching histories in `sorted_history/`
+beside `sorted_wrapped/`. The file for basal replica 35 should be here.
+
+```bash
+ls "$AI_ARR_WORKING_FOLDER/raw-data/basal_arr2_hmr/sorted_history/basal_arr2_hmr_rep35.sort.history"
+```
+
+The assignment export reads the walker ID from the second column of each
+history row. Keep the rows in trajectory order because timesteps can repeat
+at restarts.
 
 ## Check the input files
 
-After placing all 26 DCDs and their matching histories in the working folder,
-run the integration tests. They validate the histories, check trajectory frame
-counts against them and read coordinates from replica 43 in both states. The
-frame-count comparison covers all 26 DCDs on Linux and replica 43 of each
-state on macOS.
+To check the 26 DCDs without histories, run the trajectory tests. They check
+that all files are present and nonempty and load the last frame of replica 43
+with each state's topology. They check frame counts for all 26 DCDs on Linux
+and for replica 43 of each state on macOS.
+
+```bash
+python -m unittest tests.integration.test_sorted_replica_trajectories
+```
+
+With all 26 matching histories, run the full integration suite. It also
+checks history row order, walker IDs and agreement with the DCD frame counts.
 
 ```bash
 python -m unittest discover -s tests/integration

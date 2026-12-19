@@ -167,6 +167,20 @@ def robust_assignments_path(model_path_prefix):
     return Path(f"{model_path_prefix}_umap_robust_cluster_assignments.csv")
 
 
+def require_consistent_walker_mapping(model_path_prefix, *, map_walkers):
+    """Protect existing walker IDs and keep both assignment tables in the same mode."""
+    for path in (_broad_assignments_path(model_path_prefix), robust_assignments_path(model_path_prefix)):
+        if not path.exists():
+            continue
+        walkers = pd.read_csv(path, usecols=["unsorted_traj"], keep_default_na=False)["unsorted_traj"]
+        if walkers.empty or (walkers.ne("") != map_walkers).any():
+            raise ValueError(
+                f"Walker IDs in {path} conflict with the requested assignment export. "
+                "Use the same --no-exchange-history setting for all stages of a run "
+                "or choose a different run prefix."
+            )
+
+
 def _stability_output_paths(model_path_prefix):
     return (
         _runs_output_path(model_path_prefix),
@@ -1186,6 +1200,7 @@ def save_robust_cluster_assignments(
         target,
         *,
         clustering_workers,
+        map_walkers=True,
         timing=None,
 ):
     """Run KMeans on the robust realization and write its assignment table."""
@@ -1214,6 +1229,7 @@ def save_robust_cluster_assignments(
             model_path_prefix,
             target,
             output_path=temporary_path,
+            map_walkers=map_walkers,
         )
         _validate_frame_order(temporary_path, _broad_assignments_path(model_path_prefix))
         os.replace(temporary_path, output_path)
@@ -1244,6 +1260,7 @@ def run_stability_selection(
         target,
         *,
         clustering_workers,
+        map_walkers=True,
         timing=None,
 ):
     """Run or resume the complete stability stage for one completed model."""
@@ -1276,6 +1293,7 @@ def run_stability_selection(
         metadata,
         target,
         clustering_workers=clustering_workers,
+        map_walkers=map_walkers,
         timing=timing,
     )
 
@@ -1288,6 +1306,7 @@ def complete_stability_selection(
         target,
         *,
         clustering_workers,
+        map_walkers=True,
         timing=None,
 ):
     """Select from completed shards and write the robust assignments.
@@ -1326,6 +1345,7 @@ def complete_stability_selection(
         metadata,
         target,
         clustering_workers=clustering_workers,
+        map_walkers=map_walkers,
         timing=timing,
     )
     return candidate

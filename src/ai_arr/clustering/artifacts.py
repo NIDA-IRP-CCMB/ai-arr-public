@@ -34,14 +34,19 @@ def unsorted_trajectories(target: str, trajs, frames, history_dir=None) -> list[
 def save_cluster_assignments(
         umap_embeddings, labels_dict, metadata,
         model_path_prefix, target, output_path=None,
+        *, map_walkers=True,
 ):
+    """Write frame assignments, leaving walker IDs blank when mapping is disabled."""
     trajs = [m["traj"] for m in metadata]
     frames = [m["frame"] for m in metadata]
 
-    if target:
+    if target and map_walkers:
         unsorted_trajs = unsorted_trajectories(target, trajs, frames)
-    else:  # synthetic tables without a simulation target carry no walker
-        logging.warning(f"Could not determine target from {model_path_prefix}. Cannot map to unsorted trajs.")
+    else:
+        if map_walkers:
+            logging.warning(f"Could not determine target from {model_path_prefix}. Cannot map to unsorted trajs.")
+        else:
+            logging.info("Skipping exchange histories. The unsorted_traj column will be empty.")
         unsorted_trajs = [None] * len(trajs)
 
     # Dynamically build UMAP columns

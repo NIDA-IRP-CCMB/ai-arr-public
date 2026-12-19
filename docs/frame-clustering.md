@@ -41,14 +41,16 @@ to regenerate that file and run a fresh clustering scan.
 
 ## Fit UMAP and HDBSCAN
 
-Place the [sorted replica histories](data-processing.md#set-up-the-trajectories)
-supplied with the DCDs in the working folder before running this stage. The
-exporter uses them to identify each frame's walker in the assignment CSV.
+If you have only the sorted trajectories, run the following command.
+To include walker IDs in the assignments, set up the
+[exchange histories](data-processing.md#optional-walker-ids) and omit
+`--no-exchange-history`. The default export requires a history for every
+replica in the embeddings and a row for every selected frame.
 
 ```bash
 python scripts/residue_token/cluster_frame_embedding.py \
   --target "$target" --model_prefix "$prefix" \
-  --clustering-policy floors --clustering_workers 4
+  --clustering-policy floors --clustering_workers 4 --no-exchange-history
 ```
 
 This command starts a scan for a new run. It normalizes each embedding to
@@ -62,21 +64,26 @@ Use a worker count within your CPU allocation. For an existing run,
 `--re_scan` requests a fresh scan.
 
 On NIH Biowulf the following command submits **both stages** as a dependency
-chain. Run it from the checkout on an interactive node. Set `AIARR_CONDA_SH`
+chain. Run it from the checkout on an interactive node. Omit
+`CLUSTER_NO_EXCHANGE_HISTORY=1` to include walker IDs. Set `AIARR_CONDA_SH`
 to your Conda initialization script if your installation uses a different path.
 
 ```bash
-bash scripts/residue_token/frame_embedding_clustering_biowulf.sh \
+CLUSTER_NO_EXCHANGE_HISTORY=1 bash scripts/residue_token/frame_embedding_clustering_biowulf.sh \
   "$prefix" "$target" 35 37 46 "$exclusion"
 ```
 
 ## Read the assignments
 
 The primary output is `<prefix>_umap_cluster_assignments.csv` in the run
-directory. Use `traj` and `frame` together to identify a frame and
-`unsorted_traj` to follow its walker across exchanges. The file includes
-UMAP coordinates, HDBSCAN labels and size ranks, and the companion K-means
-partition. HDBSCAN labels noise as `-1`.
+directory. Use `traj` and `frame` together to identify a frame. The file
+includes UMAP coordinates, HDBSCAN labels and size ranks, and the companion
+K-means partition. HDBSCAN labels noise as `-1`.
+
+With exchange histories, `unsorted_traj` identifies each frame's walker.
+With `--no-exchange-history`, this column is empty and the clustering is
+unchanged. Use the same setting when resuming a run or analyzing repeated
+seeds.
 
 The manuscript used the seed-42 assignment file. Both states selected
 Euclidean metrics and UMAP minimum distance 0. The basal run selected four

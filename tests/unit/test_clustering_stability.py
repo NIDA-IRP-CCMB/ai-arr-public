@@ -461,7 +461,7 @@ class TestCompletedBroadScanRequirement(unittest.TestCase):
 
 
 class TestStabilitySelectionStage(unittest.TestCase):
-    def _run(self, prefix, fake):
+    def _run(self, prefix, fake, *, target=None, map_walkers=True):
         umap_patch, hdbscan_patch, kmeans_patch = fake.patches()
         with umap_patch, hdbscan_patch, kmeans_patch:
             return stability.run_stability_selection(
@@ -469,9 +469,18 @@ class TestStabilitySelectionStage(unittest.TestCase):
                 f"{prefix}_frame_embeddings.csv.gz",
                 np.ones((N_POINTS, 8)),
                 _metadata(),
-                None,
+                target,
                 clustering_workers=1,
+                map_walkers=map_walkers,
             )
+
+    def test_no_history_robust_export_preserves_broad_frame_keys(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            prefix = _write_completed_run(tmpdir)
+            self._run(prefix, FakeClustering(), target="example_hmr", map_walkers=False)
+            robust = pd.read_csv(stability.robust_assignments_path(prefix))
+            self.assertTrue(robust["unsorted_traj"].isna().all())
+            self.assertEqual(robust[["traj", "frame"]].to_dict("records"), _metadata())
 
     def _assert_decimals(self, path, decimals):
         with open(path, encoding="utf-8") as handle:
@@ -944,6 +953,7 @@ class TestStabilityEntryPoint(unittest.TestCase):
             re_scan=re_scan,
             recover_missing_clustering_candidate=False,
             target="test_target",
+            map_walkers=True,
         )
 
     def test_stability_stage_runs_only_robust_selection(self):
@@ -989,6 +999,7 @@ class TestStabilityEntryPoint(unittest.TestCase):
         run.assert_called_once()
         self.assertIs(run.call_args.args[3], frame_metadata)
         self.assertEqual(run.call_args.args[4], "test_target")
+        self.assertTrue(run.call_args.kwargs["map_walkers"])
         reset.assert_not_called()
         run_final.assert_not_called()
         mark_finalized.assert_not_called()
@@ -1051,6 +1062,19 @@ class TestStabilityEntryPoint(unittest.TestCase):
         mocks["complete_stability_selection"].assert_not_called()
         mocks["run_stability_selection"].assert_not_called()
 
+    def test_changing_history_mode_cannot_overwrite_existing_assignments(self):
+        for table in ("cluster", "robust_cluster"):
+            for first, second, map_walkers in (("7", "3", False), ("", "", True), ("7", "", True)):
+                with self.subTest(table=table, ids=(first, second)), tempfile.TemporaryDirectory() as tmpdir:
+                    path = Path(tmpdir) / f"{MODEL_PREFIX}_umap_{table}_assignments.csv"
+                    path.write_text(f"traj,frame,unsorted_traj\n42,0,{first}\n42,1,{second}\n")
+                    original = _file_digests(tmpdir)
+                    args = self._args(None, re_scan=True)
+                    args.map_walkers = map_walkers
+                    with self.assertRaisesRegex(ValueError, "--no-exchange-history"):
+                        self._run_main(args, tmpdir, _metadata())
+                    self.assertEqual(_file_digests(tmpdir), original)
+
     def test_stability_shard_stage_requires_shard_index(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             with self.assertRaisesRegex(ValueError, "stability-shard stage requires"):
@@ -1063,9 +1087,11 @@ class TestStabilityEntryPoint(unittest.TestCase):
 
     def test_stability_finalize_stage_selects_without_running_shards(self):
         frame_metadata = _metadata()
+        args = self._args("stability-finalize")
+        args.map_walkers = False
         with tempfile.TemporaryDirectory() as tmpdir:
             mocks = self._run_main(
-                self._args("stability-finalize"),
+                args,
                 tmpdir,
                 frame_metadata,
                 run_pending_stability_shards=None,
@@ -1075,12 +1101,14 @@ class TestStabilityEntryPoint(unittest.TestCase):
         complete.assert_called_once()
         self.assertIs(complete.call_args.args[3], frame_metadata)
         self.assertEqual(complete.call_args.args[4], "test_target")
+        self.assertFalse(complete.call_args.kwargs["map_walkers"])
         mocks["run_pending_stability_shards"].assert_not_called()
 
     def test_stability_prepare_prints_pending_shards(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             prefix = _write_completed_run(tmpdir)
             args = self._args("stability-prepare")
+            args.map_walkers = False
             with (
                 patch.object(cluster_frame_embedding, "parse_common_args", return_value=args),
                 patch.object(cluster_frame_embedding, "set_path", return_value=str(prefix)),
