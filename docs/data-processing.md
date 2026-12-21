@@ -2,8 +2,7 @@
 
 Training and validation use temperature-sorted replicas 35–46 of each
 β-arrestin 1 ensemble. The attention and frame-clustering analyses use
-replicas 37–46. Replica 47 was used for the basal tail RMSF analysis
-(Fig. S2) and the active-state tail–body contact analysis (Fig. S4).
+replicas 37–46.
 Each sorted trajectory follows one temperature index. The replica number
 and original frame index together identify each frame.
 
