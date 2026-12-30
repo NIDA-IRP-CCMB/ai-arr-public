@@ -1,0 +1,17 @@
+.DS_Store
+.idea/
+.ipynb_checkpoints/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+/.biowulf-tmp/
+
+# Generated model runs and cluster trajectories.
+/models/*
+!/models/optuna_params.py
+/analysis/temp_models
+/analysis/**/dcd/
